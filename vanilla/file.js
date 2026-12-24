@@ -1,34 +1,16 @@
 /**
- * Haveli Rush: Bhool Bhulaiyaa Run — Standalone 3-File Edition
- * Pure HTML + CSS + JavaScript (Zero build step, zero npm required)
+ * Haveli Rush: Bhool Bhulaiyaa Run — Pure 3-File Edition
+ * Built 100% with HTML, CSS, and JavaScript.
+ * Zero Firebase, zero frameworks, zero external SDKs, zero build step.
  *
- * Connected to Firebase via Google CDN ESM so character names, face photos,
- * background song (up to 7.5 MB MP3), and meme sound effects save permanently
- * for every player who opens the game.
+ * Persistence:
+ * - Names, portraits, selected character, lock state, mute & leaderboard -> localStorage
+ * - Custom MP3 background song & meme sound effects -> IndexedDB
  */
 
 // ==================== EASY-TO-EDIT CONFIG ====================
 
-const FIREBASE_CONFIG = {
-  projectId: 'applied-responder-w3zd3',
-  appId: '1:670556933724:web:bb85378db0392a94a12099',
-  apiKey: 'AIzaSyCkr6cZ3rKY4P637u6mckQPca0OkaEWoQQ',
-  authDomain: 'applied-responder-w3zd3.firebaseapp.com',
-  firestoreDatabaseId: 'ai-studio-havelirushbhoolb-596bb69f-eefb-4018-9a5f-55567c5093c3',
-  storageBucket: 'applied-responder-w3zd3.firebasestorage.app',
-  messagingSenderId: '670556933724',
-};
-
-const OWNER_EMAIL = 'tanmaydaga27@gmail.com';
 const DEFAULT_SONG_PATH = './theme.mp3';
-
-const LIMITS = {
-  MAX_NAME_LEN: 18,
-  MAX_PHOTO_CHARS: 110_000,
-  MAX_TRACK_BYTES: 7_900_000,
-  RAW_CHUNK_BYTES: 330_000,
-  MAX_CHUNKS: 24,
-};
 
 const RUNNER_CONFIG = {
   LANE_WIDTH: 2.35,
@@ -48,7 +30,7 @@ const RUNNER_CONFIG = {
 
 /**
  * Easy-to-edit Bollywood Meme Array!
- * Optional: drop meme1.jpg .. meme6.jpg in the same folder if desired.
+ * Optional: place meme1.jpg .. meme6.jpg in the same folder if desired.
  */
 const MEMES = [
   {
@@ -127,14 +109,15 @@ const MEMES = [
 
 /**
  * Easy-to-edit Meme Sound Effects Array!
+ * Drop meme1.mp3 .. meme6.mp3 beside index.html OR upload clips in Sound Settings.
  */
 const MEME_SOUNDS = [
-  { id: 'jump', label: 'Jump', description: 'Plays when leaping over barriers', defaultLabel: 'Cartoon Boing', volume: 0.72, cooldownMs: 140 },
-  { id: 'dodge', label: 'Lane Dodge', description: 'Plays on left or right lane shift', defaultLabel: 'Swoosh Zip', volume: 0.58, cooldownMs: 130 },
-  { id: 'milestone', label: '500-pt Milestone', description: 'Plays every 500 points', defaultLabel: 'Dramatic Boom + Fanfare', volume: 0.85, cooldownMs: 800 },
-  { id: 'closeCall', label: 'Close Call', description: 'Plays on narrow dodges and jumps', defaultLabel: 'Ghungroo Ding', volume: 0.78, cooldownMs: 650 },
-  { id: 'combo', label: 'High Combo', description: 'Plays on big laddoo streaks', defaultLabel: 'Paisa Arpeggio', volume: 0.78, cooldownMs: 900 },
-  { id: 'gameOver', label: 'Game Over / Crash', description: 'Plays when hitting an obstacle', defaultLabel: 'Boom + Sad Trombone', volume: 0.88, cooldownMs: 500 },
+  { id: 'jump', label: 'Jump', description: 'Plays when leaping over barriers', file: './meme1.mp3', defaultLabel: 'Cartoon Boing', volume: 0.72, cooldownMs: 140 },
+  { id: 'dodge', label: 'Lane Dodge', description: 'Plays on left or right lane shift', file: './meme2.mp3', defaultLabel: 'Swoosh Zip', volume: 0.58, cooldownMs: 130 },
+  { id: 'milestone', label: '500-pt Milestone', description: 'Plays every 500 points', file: './meme3.mp3', defaultLabel: 'Dramatic Boom + Fanfare', volume: 0.85, cooldownMs: 800 },
+  { id: 'closeCall', label: 'Close Call', description: 'Plays on narrow dodges and jumps', file: './meme4.mp3', defaultLabel: 'Ghungroo Ding', volume: 0.78, cooldownMs: 650 },
+  { id: 'combo', label: 'High Combo', description: 'Plays on big laddoo streaks', file: './meme5.mp3', defaultLabel: 'Paisa Arpeggio', volume: 0.78, cooldownMs: 900 },
+  { id: 'gameOver', label: 'Game Over / Crash', description: 'Plays when hitting an obstacle', file: './meme6.mp3', defaultLabel: 'Boom + Sad Trombone', volume: 0.88, cooldownMs: 500 },
 ];
 
 const DEFAULT_CHARACTERS = [
@@ -170,17 +153,18 @@ const DEFAULT_CHARACTERS = [
   },
 ];
 
-// ==================== LOCAL STORAGE & INDEXEDDB CACHE ====================
+// ==================== LOCAL STORAGE & INDEXEDDB ====================
 
 const STORAGE_KEYS = {
   CHARACTERS: 'haveli_rush_characters_v1',
   LEADERBOARD: 'haveli_rush_leaderboard_v1',
   SELECTED_ID: 'haveli_rush_selected_char_v1',
   MUTED: 'haveli_rush_muted_v1',
+  EDIT_LOCKED: 'haveli_rush_edit_locked_v1',
   CUSTOM_SONG_NAME: 'haveli_rush_custom_song_name_v1',
 };
 
-const AUDIO_DB_NAME = 'haveli_rush_audio_db';
+const AUDIO_DB_NAME = 'haveli_rush_pure_audio_db';
 const AUDIO_STORE_NAME = 'tracks';
 
 function loadCharacters() {
@@ -209,8 +193,9 @@ function saveCharactersLocal(chars) {
       STORAGE_KEYS.CHARACTERS,
       JSON.stringify(chars.map((c) => ({ id: c.id, name: c.name, customPhoto: c.customPhoto })))
     );
+    return true;
   } catch {
-    // ignore quota errors
+    return false;
   }
 }
 
@@ -262,7 +247,7 @@ function openAudioDb() {
   });
 }
 
-async function saveCachedTrack(key, blob, name, version) {
+async function saveLocalAudio(key, blob, name) {
   if (key === 'bg-song') {
     try { localStorage.setItem(STORAGE_KEYS.CUSTOM_SONG_NAME, name); } catch { /* ignore */ }
   }
@@ -270,7 +255,7 @@ async function saveCachedTrack(key, blob, name, version) {
     const db = await openAudioDb();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
-      tx.objectStore(AUDIO_STORE_NAME).put({ blob, name, version }, key);
+      tx.objectStore(AUDIO_STORE_NAME).put({ blob, name }, key);
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
@@ -278,7 +263,7 @@ async function saveCachedTrack(key, blob, name, version) {
   } catch { /* ignore */ }
 }
 
-async function loadCachedTrack(key) {
+async function loadLocalAudio(key) {
   try {
     const db = await openAudioDb();
     const rec = await new Promise((resolve) => {
@@ -294,7 +279,7 @@ async function loadCachedTrack(key) {
   }
 }
 
-async function removeCachedTrack(key) {
+async function deleteLocalAudio(key) {
   if (key === 'bg-song') {
     try { localStorage.removeItem(STORAGE_KEYS.CUSTOM_SONG_NAME); } catch { /* ignore */ }
   }
@@ -312,7 +297,7 @@ async function removeCachedTrack(key) {
 
 // ==================== PHOTO COVER-CROP PROCESSOR ====================
 
-function processFriendPhotoFile(file, width = 240, height = 278) {
+function processFriendPhotoFile(file, width = 260, height = 300) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read image'));
@@ -335,307 +320,12 @@ function processFriendPhotoFile(file, width = 240, height = 278) {
           sy = Math.max(0, (img.height - sH) * 0.22);
         }
         ctx.drawImage(img, sx, sy, sW, sH, 0, 0, width, height);
-        for (const q of [0.82, 0.72, 0.62, 0.5, 0.42]) {
-          const url = canvas.toDataURL('image/jpeg', q);
-          if (url.length <= LIMITS.MAX_PHOTO_CHARS || q === 0.42) {
-            resolve(url);
-            return;
-          }
-        }
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
       };
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
   });
-}
-
-// ==================== BASE64 HELPERS ====================
-
-function uint8ToBase64(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
-
-function base64ToUint8(b64) {
-  const binary = atob(b64);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
-  return out;
-}
-
-function safeMimeType(file) {
-  const raw = (file.type || '').trim();
-  if (/^audio\/[a-zA-Z0-9.+\-]+$/.test(raw) && raw.length <= 64) return raw;
-  if (/\.wav$/i.test(file.name)) return 'audio/wav';
-  if (/\.ogg$/i.test(file.name)) return 'audio/ogg';
-  if (/\.m4a$/i.test(file.name)) return 'audio/mp4';
-  return 'audio/mpeg';
-}
-
-// ==================== FIREBASE CLOUD SYNC (CDN ESM) ====================
-
-const cloud = {
-  ready: false,
-  db: null,
-  auth: null,
-  provider: null,
-  fs: null,
-  authMod: null,
-  user: null,
-};
-
-function isOwnerUser(user) {
-  return Boolean(
-    user &&
-      user.emailVerified === true &&
-      String(user.email || '').toLowerCase() === OWNER_EMAIL.toLowerCase()
-  );
-}
-
-async function initFirebase(onAuthChange) {
-  try {
-    const [appMod, authMod, fs] = await Promise.all([
-      import('https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js'),
-      import('https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js'),
-    ]);
-
-    const app = appMod.initializeApp(FIREBASE_CONFIG);
-    const db = fs.getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
-    const auth = authMod.getAuth(app);
-    const provider = new authMod.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-
-    cloud.db = db;
-    cloud.auth = auth;
-    cloud.provider = provider;
-    cloud.fs = fs;
-    cloud.authMod = authMod;
-    cloud.ready = true;
-
-    authMod.onAuthStateChanged(auth, (u) => {
-      cloud.user = u;
-      onAuthChange(u);
-    });
-    return true;
-  } catch (err) {
-    console.warn('Cloud sync unavailable, running with local cache:', err);
-    return false;
-  }
-}
-
-async function fetchCloudSnapshot() {
-  if (!cloud.ready) return null;
-  const { db, fs } = cloud;
-  const characters = [];
-  const audioTracks = [];
-
-  try {
-    const cSnap = await fs.getDocs(
-      fs.query(fs.collection(db, 'characters'), fs.where('isPublic', '==', true), fs.limit(10))
-    );
-    cSnap.forEach((d) => {
-      const data = d.data();
-      characters.push({
-        id: d.id,
-        slotIndex: Number(data.slotIndex || 1),
-        name: String(data.name || ''),
-        photoDataUrl: typeof data.photoDataUrl === 'string' ? data.photoDataUrl : '',
-      });
-    });
-  } catch { /* ignore */ }
-
-  try {
-    const tSnap = await fs.getDocs(
-      fs.query(fs.collection(db, 'audioTracks'), fs.where('isPublic', '==', true), fs.limit(10))
-    );
-    tSnap.forEach((d) => {
-      const data = d.data();
-      audioTracks.push({
-        trackId: d.id,
-        name: String(data.name || 'Custom Track'),
-        mimeType: String(data.mimeType || 'audio/mpeg'),
-        externalUrl: typeof data.externalUrl === 'string' ? data.externalUrl : '',
-        chunkCount: Number(data.chunkCount || 0),
-        totalBytes: Number(data.totalBytes || 0),
-        version: Number(data.version || 1),
-      });
-    });
-  } catch { /* ignore */ }
-
-  return { characters, audioTracks };
-}
-
-async function fetchCloudAudioTrack(meta) {
-  if (meta.externalUrl) return { externalUrl: meta.externalUrl, name: meta.name };
-  if (meta.chunkCount <= 0) return null;
-
-  const cached = await loadCachedTrack(meta.trackId);
-  if (cached && cached.version === meta.version && cached.blob.size > 0) {
-    return { blob: cached.blob, name: meta.name };
-  }
-
-  const { db, fs } = cloud;
-  const snap = await fs.getDocs(
-    fs.query(
-      fs.collection(db, `audioTracks/${meta.trackId}/chunks`),
-      fs.where('isPublic', '==', true),
-      fs.limit(LIMITS.MAX_CHUNKS)
-    )
-  );
-  const parts = [];
-  snap.forEach((d) => {
-    const data = d.data();
-    const idx = Number(data.index);
-    const b64 = String(data.data || '');
-    if (Number.isInteger(idx) && idx >= 0 && idx < meta.chunkCount && b64) {
-      parts.push({ index: idx, bytes: base64ToUint8(b64) });
-    }
-  });
-  if (parts.length < meta.chunkCount) return null;
-  parts.sort((a, b) => a.index - b.index);
-  const blob = new Blob(parts.map((p) => p.bytes), { type: meta.mimeType || 'audio/mpeg' });
-  await saveCachedTrack(meta.trackId, blob, meta.name, meta.version);
-  return { blob, name: meta.name };
-}
-
-async function ensureGameConfig(uid) {
-  const { db, fs } = cloud;
-  const ref = fs.doc(db, 'gameConfig', 'main');
-  const snap = await fs.getDoc(ref);
-  if (snap.exists()) return snap.data();
-  const init = {
-    isPublic: true,
-    rosterVersion: 0,
-    bgSongVersion: 0,
-    bgSongName: 'Synth Beat (Built-in)',
-    bgSongExternalUrl: '',
-    updatedAt: fs.serverTimestamp(),
-    updatedBy: uid,
-  };
-  await fs.setDoc(ref, init);
-  return init;
-}
-
-async function saveCharacterToCloud(char) {
-  if (!cloud.ready || !isOwnerUser(cloud.user)) return;
-  const { db, fs } = cloud;
-  const uid = cloud.user.uid;
-  const safeName = (char.name.trim() || `Name ${char.slotIndex}`).slice(0, LIMITS.MAX_NAME_LEN);
-  const photoDataUrl = char.customPhoto || '';
-  if (photoDataUrl.length > 120_000) throw new Error('Photo too large to save to cloud.');
-
-  const ref = fs.doc(db, 'characters', char.id);
-  const snap = await fs.getDoc(ref);
-  if (snap.exists()) {
-    await fs.updateDoc(ref, {
-      name: safeName,
-      photoDataUrl,
-      updatedAt: fs.serverTimestamp(),
-      updatedBy: uid,
-    });
-  } else {
-    await fs.setDoc(ref, {
-      isPublic: true,
-      slotIndex: char.slotIndex,
-      name: safeName,
-      photoDataUrl,
-      updatedAt: fs.serverTimestamp(),
-      updatedBy: uid,
-    });
-  }
-
-  const cfg = await ensureGameConfig(uid);
-  await fs.updateDoc(fs.doc(db, 'gameConfig', 'main'), {
-    rosterVersion: Math.min(Number(cfg.rosterVersion || 0) + 1, 999_999),
-    updatedAt: fs.serverTimestamp(),
-    updatedBy: uid,
-  });
-}
-
-async function uploadTrackToCloud(trackId, file, onProgress) {
-  if (!cloud.ready || !isOwnerUser(cloud.user)) {
-    throw new Error('Sign in with the owner Google account to save shared audio.');
-  }
-  if (file.size > LIMITS.MAX_TRACK_BYTES) {
-    throw new Error('Audio file is over 7.5 MB. Compress/trim it slightly and try again.');
-  }
-  const { db, fs } = cloud;
-  const uid = cloud.user.uid;
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  const totalBytes = bytes.byteLength;
-  const chunkCount = Math.ceil(totalBytes / LIMITS.RAW_CHUNK_BYTES);
-  const mimeType = safeMimeType(file);
-  const name = (file.name.replace(/\.[^/.]+$/, '').trim() || 'Custom Track').slice(0, 80);
-  const trackRef = fs.doc(db, 'audioTracks', trackId);
-
-  let oldCount = 0;
-  let nextVersion = 1;
-  const existing = await fs.getDoc(trackRef);
-  if (existing.exists()) {
-    const d = existing.data();
-    oldCount = Number(d.chunkCount || 0);
-    nextVersion = Math.min(Number(d.version || 0) + 1, 999_999);
-  } else {
-    await fs.setDoc(trackRef, {
-      isPublic: true, trackId, name, mimeType, externalUrl: '',
-      chunkCount: 0, totalBytes: 0, version: 1,
-      updatedAt: fs.serverTimestamp(), updatedBy: uid,
-    });
-  }
-
-  for (let i = 0; i < chunkCount; i += 1) {
-    const start = i * LIMITS.RAW_CHUNK_BYTES;
-    const end = Math.min(start + LIMITS.RAW_CHUNK_BYTES, totalBytes);
-    const b64 = uint8ToBase64(bytes.subarray(start, end));
-    const chunkRef = fs.doc(db, 'audioTracks', trackId, 'chunks', String(i));
-    const cSnap = await fs.getDoc(chunkRef);
-    if (cSnap.exists()) {
-      await fs.updateDoc(chunkRef, { version: nextVersion, data: b64, updatedAt: fs.serverTimestamp(), updatedBy: uid });
-    } else {
-      await fs.setDoc(chunkRef, { isPublic: true, trackId, index: i, version: nextVersion, data: b64, updatedAt: fs.serverTimestamp(), updatedBy: uid });
-    }
-    onProgress?.(Math.round(((i + 1) / chunkCount) * 100));
-  }
-
-  await fs.updateDoc(trackRef, {
-    name, mimeType, externalUrl: '', chunkCount, totalBytes, version: nextVersion,
-    updatedAt: fs.serverTimestamp(), updatedBy: uid,
-  });
-
-  for (let i = chunkCount; i < oldCount; i += 1) {
-    try { await fs.deleteDoc(fs.doc(db, 'audioTracks', trackId, 'chunks', String(i))); } catch { /* ignore */ }
-  }
-
-  if (trackId === 'bg-song') {
-    await ensureGameConfig(uid);
-    await fs.updateDoc(fs.doc(db, 'gameConfig', 'main'), {
-      bgSongVersion: nextVersion, bgSongName: name, bgSongExternalUrl: '',
-      updatedAt: fs.serverTimestamp(), updatedBy: uid,
-    });
-  }
-
-  await saveCachedTrack(trackId, new Blob([bytes], { type: mimeType }), name, nextVersion);
-  return { name, version: nextVersion };
-}
-
-async function deleteTrackFromCloud(trackId) {
-  if (!cloud.ready || !isOwnerUser(cloud.user)) return;
-  const { db, fs } = cloud;
-  const trackRef = fs.doc(db, 'audioTracks', trackId);
-  const snap = await fs.getDoc(trackRef);
-  if (snap.exists()) {
-    const count = Number(snap.data().chunkCount || 0);
-    for (let i = 0; i < count; i += 1) {
-      try { await fs.deleteDoc(fs.doc(db, 'audioTracks', trackId, 'chunks', String(i))); } catch { /* ignore */ }
-    }
-    await fs.deleteDoc(trackRef);
-  }
-  await removeCachedTrack(trackId);
 }
 
 // ==================== AUDIO ENGINE (WEB AUDIO + MP3) ====================
@@ -651,6 +341,8 @@ const audioEngine = {
   synthTimer: null,
   step: 0,
   customMemes: new Map(),
+  staticMemes: new Map(),
+  probedStatic: false,
   lastPlayed: new Map(),
 
   ensureCtx() {
@@ -670,9 +362,8 @@ const audioEngine = {
     else if (this.isPlaying && !this.usingCustom) this.startSynth();
   },
 
-  applySong(source) {
-    const url = source.blob ? URL.createObjectURL(source.blob) : source.externalUrl;
-    if (!url) return;
+  applySong(blob, name) {
+    const url = URL.createObjectURL(blob);
     const wasPlaying = this.isPlaying;
     this.stopMusic();
     if (this.customUrl) URL.revokeObjectURL(this.customUrl);
@@ -681,39 +372,53 @@ const audioEngine = {
     el.volume = 0.5;
     el.muted = this.isMuted;
     this.audioEl = el;
-    this.customUrl = source.blob ? url : null;
+    this.customUrl = url;
     this.usingCustom = true;
-    this.songName = source.name;
+    this.songName = name;
     if (wasPlaying) {
       this.isPlaying = true;
       el.play().catch(() => { if (!this.isMuted) this.startSynth(); });
     }
   },
 
-  applyMemeSound(id, source) {
-    const url = source.blob ? URL.createObjectURL(source.blob) : source.externalUrl;
-    if (!url) return;
+  applyMemeSound(id, blob, name) {
+    const url = URL.createObjectURL(blob);
     const prev = this.customMemes.get(id);
-    if (prev && prev.url.startsWith('blob:')) URL.revokeObjectURL(prev.url);
+    if (prev) URL.revokeObjectURL(prev.url);
     const def = MEME_SOUNDS.find((m) => m.id === id);
     const el = new Audio(url);
     el.preload = 'auto';
     el.volume = def?.volume ?? 0.75;
-    this.customMemes.set(id, { url, name: source.name.slice(0, 26), audio: el });
+    this.customMemes.set(id, { url, name: name.slice(0, 26), audio: el });
   },
 
   resetMemeSound(id) {
     const prev = this.customMemes.get(id);
-    if (prev && prev.url.startsWith('blob:')) URL.revokeObjectURL(prev.url);
+    if (prev) URL.revokeObjectURL(prev.url);
     this.customMemes.delete(id);
+  },
+
+  probeStaticMemesOnce() {
+    if (this.probedStatic) return;
+    this.probedStatic = true;
+    for (const def of MEME_SOUNDS) {
+      const audio = new Audio(def.file);
+      audio.preload = 'auto';
+      audio.volume = def.volume;
+      audio.addEventListener('canplaythrough', () => {
+        if (!this.customMemes.has(def.id)) this.staticMemes.set(def.id, audio);
+      }, { once: true });
+      audio.load();
+    }
   },
 
   getStatuses() {
     return MEME_SOUNDS.map((d) => {
       const c = this.customMemes.get(d.id);
+      const s = this.staticMemes.get(d.id);
       return {
         ...d,
-        activeLabel: c ? c.name : d.defaultLabel,
+        activeLabel: c ? c.name : s ? d.file.replace('./', '') : d.defaultLabel,
         isCustom: Boolean(c),
       };
     });
@@ -722,6 +427,7 @@ const audioEngine = {
   startMusic() {
     this.isPlaying = true;
     this.ensureCtx();
+    this.probeStaticMemesOnce();
     if (this.usingCustom && this.audioEl) {
       this.stopSynth();
       this.audioEl.muted = this.isMuted;
@@ -770,6 +476,13 @@ const audioEngine = {
     if (custom) {
       custom.audio.currentTime = 0;
       custom.audio.play().catch(() => this.playBuiltin(id));
+      return;
+    }
+    const stat = this.staticMemes.get(id);
+    if (stat) {
+      const clone = stat.cloneNode(true);
+      clone.volume = def?.volume ?? 0.72;
+      clone.play().catch(() => this.playBuiltin(id));
       return;
     }
     this.playBuiltin(id);
@@ -964,9 +677,7 @@ function renderAvatarInto(container, char) {
     const img = document.createElement('img');
     img.src = src;
     img.alt = `${char.name} portrait`;
-    img.onerror = () => {
-      container.replaceChildren(createSvgAvatarElement(char));
-    };
+    img.onerror = () => container.replaceChildren(createSvgAvatarElement(char));
     container.appendChild(img);
   } else {
     container.appendChild(createSvgAvatarElement(char));
@@ -1393,7 +1104,6 @@ class HaveliRunnerEngine {
     g.addColorStop(0, '#070615'); g.addColorStop(0.36, '#151031'); g.addColorStop(0.48, '#1a1438'); g.addColorStop(1, '#080614');
     ctx.fillStyle = g; ctx.fillRect(0, 0, this.width, this.height);
 
-    // Moon + atmospheric beams
     const mx = this.width * 0.5 - this.playerX * 6;
     const my = this.height * 0.16;
     const glow = ctx.createRadialGradient(mx, my, 12, mx, my, this.width * 0.42);
@@ -1401,10 +1111,8 @@ class HaveliRunnerEngine {
     glow.addColorStop(0.35, 'rgba(94, 234, 212, 0.1)');
     glow.addColorStop(1, 'rgba(13, 10, 29, 0)');
     ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(mx, my, this.width * 0.42, 0, Math.PI * 2); ctx.fill();
-
     ctx.fillStyle = '#fef9c3'; ctx.beginPath(); ctx.arc(mx, my, 28, 0, Math.PI * 2); ctx.fill();
 
-    // Procedural Rajasthani palace silhouette domes & minarets
     const baseY = this.height * 0.37;
     const shift = -this.playerX * 10;
     ctx.fillStyle = '#0e0a24';
@@ -1421,7 +1129,6 @@ class HaveliRunnerEngine {
     ctx.lineTo(this.width, baseY + 30);
     ctx.closePath(); ctx.fill();
 
-    // Floating royal gold & teal embers
     for (const e of this.embers) {
       const ex = (e.x * this.width - this.playerX * 12 + Math.sin(e.phase) * 18 + this.width * 2) % this.width;
       ctx.save(); ctx.globalAlpha = 0.25 + Math.sin(e.phase * 1.6) * 0.2;
@@ -1571,11 +1278,23 @@ class HaveliRunnerEngine {
     ctx.lineWidth = Math.max(1.4, s * 0.045); ctx.beginPath();
     ctx.ellipse(ground.sx, ground.sy, s * 0.78 * shadowScale, s * 0.22 * shadowScale, 0, 0, Math.PI * 2); ctx.stroke();
 
+    if (this.isRunning && this.neonL.length > 2) {
+      for (const [pts, col] of [[this.neonL, '#fbbf24'], [this.neonR, '#5eead4']]) {
+        ctx.save(); ctx.strokeStyle = col; ctx.lineCap = 'round';
+        for (let i = 0; i < pts.length - 1; i += 1) {
+          const r = 1 - i / pts.length;
+          ctx.globalAlpha = r * 0.45; ctx.lineWidth = Math.max(1.5, s * 0.14 * r);
+          ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y + i * 2.5); ctx.lineTo(pts[i + 1].x, pts[i + 1].y + (i + 1) * 2.5); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     if (this.isRunning && this.scarfTrail.length > 2) {
       ctx.save(); ctx.strokeStyle = this.character.scarfColor; ctx.lineCap = 'round';
       for (let i = 0; i < this.scarfTrail.length - 1; i += 1) {
-        ctx.globalAlpha = (1 - i / this.scarfTrail.length) * 0.7;
-        ctx.lineWidth = Math.max(2, s * 0.2 * (1 - i / this.scarfTrail.length));
+        const r = 1 - i / this.scarfTrail.length;
+        ctx.globalAlpha = r * 0.7; ctx.lineWidth = Math.max(2, s * 0.2 * r);
         ctx.beginPath(); ctx.moveTo(this.scarfTrail[i].x, this.scarfTrail[i].y + i * 2); ctx.lineTo(this.scarfTrail[i + 1].x, this.scarfTrail[i + 1].y + (i + 1) * 2); ctx.stroke();
       }
       ctx.restore();
@@ -1599,12 +1318,10 @@ class HaveliRunnerEngine {
     };
     drawLeg(-s * 0.22, stride, stride < 0); drawLeg(s * 0.22, counter, counter < 0);
 
-    // Torso kurta
     ctx.fillStyle = this.character.outfitPrimary;
     ctx.beginPath(); ctx.roundRect(-s * 0.48, -s * 1.96, s * 0.96, s * 1.18, s * 0.28); ctx.fill();
     ctx.strokeStyle = '#fef08a'; ctx.lineWidth = Math.max(1.4, s * 0.05); ctx.stroke();
 
-    // Neck + glowing gold collar + oval cover-cropped friend face
     ctx.save();
     ctx.translate(0, -s * 1.94 + this.headBob * 0.35);
     ctx.rotate(this.headTilt);
@@ -1684,12 +1401,8 @@ const state = {
   characters: loadCharacters(),
   selectedId: localStorage.getItem(STORAGE_KEYS.SELECTED_ID) || DEFAULT_CHARACTERS[0].id,
   leaderboard: loadLeaderboard(),
-  isEditLocked: true,
-  isOwner: false,
-  cloudStatus: null,
-  songUploadProgress: null,
+  isEditLocked: localStorage.getItem(STORAGE_KEYS.EDIT_LOCKED) === 'true',
   gameState: 'SELECT',
-  renameTimers: {},
   memeTimers: [],
   memeIdx: {},
   touchStart: null,
@@ -1711,10 +1424,12 @@ function renderLockUi() {
   const label = el('lockLabel');
   if (state.isEditLocked) {
     btn.className = 'lock-toggle is-locked';
+    btn.title = 'Unlock edit mode';
     icon.textContent = '🔒';
     label.classList.add('hidden');
   } else {
     btn.className = 'lock-toggle is-unlocked';
+    btn.title = 'Lock edit mode';
     icon.textContent = '🔓';
     label.classList.remove('hidden');
   }
@@ -1725,21 +1440,14 @@ function renderHeaderMeta() {
   const parts = [best > 0 ? `Best Run: ${best.toLocaleString()} pts` : 'Ready to set the first record'];
   if (!state.isEditLocked) {
     parts.push(`Track: ${audioEngine.songName}`);
-    if (state.cloudStatus) parts.push(state.cloudStatus);
   }
   el('heroMeta').textContent = parts.join(' · ');
   el('heroSubtitle').textContent = state.isEditLocked
     ? 'Pick your runner and outrun the haunted palace corridor.'
-    : 'Changes save permanently for every player once you upload or finish typing.';
+    : 'Customize your 5 characters, upload face photos & music, then lock edit mode.';
 
   el('uploadSongBtn').classList.toggle('hidden', state.isEditLocked);
   el('soundSettingsBtn').classList.toggle('hidden', state.isEditLocked);
-  el('uploadSongLabel').textContent = state.songUploadProgress !== null
-    ? `Uploading… ${state.songUploadProgress}%`
-    : 'Upload Song (MP3)';
-  el('uploadSongBtn').disabled = state.songUploadProgress !== null;
-  el('settingsUploadSongBtn').disabled = state.songUploadProgress !== null;
-  el('settingsUploadSongBtn').textContent = el('uploadSongLabel').textContent;
   el('settingsSongName').textContent = audioEngine.songName;
 
   const sel = getSelectedChar();
@@ -1783,16 +1491,12 @@ function renderCharacters() {
       resetBtn.className = 'reset-photo-btn';
       resetBtn.title = 'Reset photo';
       resetBtn.textContent = '↺';
-      resetBtn.addEventListener('click', async (e) => {
+      resetBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         char.customPhoto = null;
         saveCharactersLocal(state.characters);
         engine.setCharacter(getSelectedChar());
         renderCharacters();
-        state.cloudStatus = 'Saving…'; renderHeaderMeta();
-        try { await saveCharacterToCloud(char); state.cloudStatus = 'Saved for all players'; }
-        catch (err) { setError(err.message); state.cloudStatus = null; }
-        renderHeaderMeta();
       });
       avatarWrap.appendChild(resetBtn);
     }
@@ -1814,21 +1518,6 @@ function renderCharacters() {
         char.name = e.target.value;
         saveCharactersLocal(state.characters);
         el('startBtnText').textContent = `Play as ${getSelectedChar().name}`;
-        clearTimeout(state.renameTimers[char.id]);
-        state.cloudStatus = 'Unsaved'; renderHeaderMeta();
-        state.renameTimers[char.id] = setTimeout(async () => {
-          state.cloudStatus = 'Saving…'; renderHeaderMeta();
-          try { await saveCharacterToCloud(char); state.cloudStatus = 'Saved for all players'; }
-          catch (err) { setError(err.message); state.cloudStatus = null; }
-          renderHeaderMeta();
-        }, 1000);
-      });
-      input.addEventListener('blur', async () => {
-        clearTimeout(state.renameTimers[char.id]);
-        state.cloudStatus = 'Saving…'; renderHeaderMeta();
-        try { await saveCharacterToCloud(char); state.cloudStatus = 'Saved for all players'; }
-        catch (err) { setError(err.message); state.cloudStatus = null; }
-        renderHeaderMeta();
       });
       card.appendChild(input);
     }
@@ -1876,17 +1565,13 @@ async function handlePhotoUpload(char, file) {
   try {
     const dataUrl = await processFriendPhotoFile(file);
     char.customPhoto = dataUrl;
-    saveCharactersLocal(state.characters);
+    const saved = saveCharactersLocal(state.characters);
+    if (!saved) setError('Photo applied for this session (browser storage is full).');
     engine.setCharacter(getSelectedChar());
     renderCharacters();
-    state.cloudStatus = 'Saving…'; renderHeaderMeta();
-    await saveCharacterToCloud(char);
-    state.cloudStatus = 'Saved for all players';
   } catch (err) {
     setError(err.message || 'Could not upload photo.');
-    state.cloudStatus = null;
   }
-  renderHeaderMeta();
 }
 
 function showMemePopup(trigger, score) {
@@ -1978,18 +1663,10 @@ function renderSoundSettings() {
       const file = e.target.files?.[0];
       if (!file) return;
       e.target.value = '';
-      up.disabled = true; up.textContent = 'Saving…';
-      el('soundError').classList.add('hidden');
-      try {
-        audioEngine.applyMemeSound(slot.id, { blob: file, name: file.name.replace(/\.[^/.]+$/, '') });
-        await uploadTrackToCloud(`meme-${slot.id}`, file);
-        renderSoundSettings();
-      } catch (err) {
-        el('soundError').textContent = err.message || 'Upload failed';
-        el('soundError').classList.remove('hidden');
-      } finally {
-        up.disabled = false; up.textContent = 'Upload MP3';
-      }
+      const cleanName = file.name.replace(/\.[^/.]+$/, '');
+      audioEngine.applyMemeSound(slot.id, file, cleanName);
+      await saveLocalAudio(`meme-${slot.id}`, file, cleanName);
+      renderSoundSettings();
     });
 
     ctrls.append(prev, fIn, up);
@@ -1997,7 +1674,7 @@ function renderSoundSettings() {
       const rst = document.createElement('button'); rst.type = 'button'; rst.className = 'btn-glass btn-sm'; rst.textContent = '↺';
       rst.addEventListener('click', async () => {
         audioEngine.resetMemeSound(slot.id);
-        await deleteTrackFromCloud(`meme-${slot.id}`);
+        await deleteLocalAudio(`meme-${slot.id}`);
         renderSoundSettings();
       });
       ctrls.appendChild(rst);
@@ -2015,7 +1692,7 @@ function setScreen(next) {
   el('selectScreen').classList.toggle('hidden', next !== 'SELECT');
   el('selectBackdrop').classList.toggle('hidden', next !== 'SELECT');
   el('gameHud').classList.toggle('hidden', next !== 'PLAYING' && next !== 'PAUSED');
-  el('hudSoundBtn').classList.toggle('hidden', state.isEditLocked || !state.isOwner);
+  el('hudSoundBtn').classList.toggle('hidden', state.isEditLocked);
   el('pauseModal').classList.toggle('hidden', next !== 'PAUSED');
   el('gameOverModal').classList.toggle('hidden', next !== 'GAME_OVER');
   el('runHint').classList.toggle('hidden', next !== 'PLAYING');
@@ -2082,7 +1759,6 @@ const engine = new HaveliRunnerEngine(el('gameCanvas'), getSelectedChar(), {
   },
 });
 
-// Wire buttons
 el('startBtn').addEventListener('click', () => { setError(null); setScreen('PLAYING'); engine.startGame(); });
 el('playAgainBtn').addEventListener('click', () => { setScreen('PLAYING'); engine.startGame(); });
 el('restartBtn').addEventListener('click', () => { setScreen('PLAYING'); engine.startGame(); });
@@ -2106,7 +1782,7 @@ el('clearScoresBtn').addEventListener('click', () => {
 });
 
 const openSettings = () => {
-  if (state.isEditLocked || !state.isOwner) return;
+  if (state.isEditLocked) return;
   if (state.gameState === 'PLAYING') { engine.togglePause(); setScreen('PAUSED'); }
   renderSoundSettings(); renderHeaderMeta();
   el('soundSettingsModal').classList.remove('hidden');
@@ -2123,66 +1799,25 @@ el('songFileInput').addEventListener('change', async (e) => {
   if (!file) return;
   e.target.value = '';
   setError(null);
-  state.songUploadProgress = 1;
-  state.cloudStatus = 'Uploading song…';
+  const cleanName = file.name.replace(/\.[^/.]+$/, '');
+  audioEngine.applySong(file, cleanName);
+  await saveLocalAudio('bg-song', file, cleanName);
+  if (audioEngine.isMuted) audioEngine.setMuted(false);
   renderHeaderMeta();
-  try {
-    const clean = file.name.replace(/\.[^/.]+$/, '');
-    audioEngine.applySong({ blob: file, name: clean });
-    if (audioEngine.isMuted) audioEngine.setMuted(false);
-    await uploadTrackToCloud('bg-song', file, (pct) => { state.songUploadProgress = pct; renderHeaderMeta(); });
-    state.cloudStatus = 'Saved for all players';
-  } catch (err) {
-    setError(err.message || 'Could not upload song.');
-    state.cloudStatus = null;
-  } finally {
-    state.songUploadProgress = null;
-    renderHeaderMeta();
-  }
 });
 
-// Lock / Unlock Edit Mode (Owner Google Sign-In)
-el('lockToggleBtn').addEventListener('click', async () => {
-  setError(null);
-  if (!state.isEditLocked) {
-    state.isEditLocked = true;
-    state.cloudStatus = null;
+el('lockToggleBtn').addEventListener('click', () => {
+  state.isEditLocked = !state.isEditLocked;
+  try { localStorage.setItem(STORAGE_KEYS.EDIT_LOCKED, state.isEditLocked ? 'true' : 'false'); } catch { /* ignore */ }
+  if (state.isEditLocked) {
+    setError(null);
     el('soundSettingsModal').classList.add('hidden');
-    renderLockUi(); renderCharacters(); renderHeaderMeta();
-    return;
   }
-  if (state.isOwner) {
-    state.isEditLocked = false;
-    state.cloudStatus = 'Ready to edit';
-    renderLockUi(); renderCharacters(); renderHeaderMeta();
-    return;
-  }
-  if (!cloud.ready) {
-    setError('Cloud login requires an internet connection.');
-    return;
-  }
-  el('lockToggleBtn').disabled = true;
-  try {
-    const res = await cloud.authMod.signInWithPopup(cloud.auth, cloud.provider);
-    if (!isOwnerUser(res.user)) {
-      await cloud.authMod.signOut(cloud.auth);
-      setError('Only the game owner account can edit the shared lineup.');
-      return;
-    }
-    state.isOwner = true;
-    state.isEditLocked = false;
-    state.cloudStatus = 'Ready to edit';
-    renderLockUi(); renderCharacters(); renderHeaderMeta();
-  } catch (err) {
-    if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
-      setError('Could not sign in with Google. Allow pop-ups and try again.');
-    }
-  } finally {
-    el('lockToggleBtn').disabled = false;
-  }
+  renderLockUi();
+  renderCharacters();
+  renderHeaderMeta();
 });
 
-// Controls: keyboard, pointer/swipe, wheel, resize
 window.addEventListener('resize', () => engine.resize());
 window.addEventListener('keydown', (e) => {
   if (e.target?.tagName === 'INPUT') return;
@@ -2214,53 +1849,21 @@ el('gameCanvas').addEventListener('pointerup', (e) => {
   }
 });
 
-// Initial render + cloud hydration
+// Initial render & hydrate locally saved song / meme SFX from IndexedDB
 renderLockUi();
 renderCharacters();
 renderHeaderMeta();
 
 (async () => {
-  const cachedSong = await loadCachedTrack('bg-song');
-  if (cachedSong?.blob) {
-    audioEngine.applySong({ blob: cachedSong.blob, name: cachedSong.name });
+  const savedSong = await loadLocalAudio('bg-song');
+  if (savedSong?.blob) {
+    audioEngine.applySong(savedSong.blob, savedSong.name);
     renderHeaderMeta();
   }
-
-  const ok = await initFirebase((user) => {
-    state.isOwner = isOwnerUser(user);
-    if (!state.isOwner) {
-      state.isEditLocked = true;
-      el('soundSettingsModal').classList.add('hidden');
-      renderLockUi(); renderCharacters(); renderHeaderMeta();
+  for (const def of MEME_SOUNDS) {
+    const saved = await loadLocalAudio(`meme-${def.id}`);
+    if (saved?.blob) {
+      audioEngine.applyMemeSound(def.id, saved.blob, saved.name);
     }
-  });
-  if (!ok) return;
-
-  const snap = await fetchCloudSnapshot();
-  if (!snap) return;
-
-  if (snap.characters.length > 0) {
-    state.characters = DEFAULT_CHARACTERS.map((def) => {
-      const c = snap.characters.find((x) => x.id === def.id);
-      if (!c) return state.characters.find((x) => x.id === def.id) || def;
-      return { ...def, name: c.name.trim() ? c.name.trim().slice(0, 18) : def.name, customPhoto: c.photoDataUrl || null };
-    });
-    saveCharactersLocal(state.characters);
-    engine.setCharacter(getSelectedChar());
-    renderCharacters();
-    renderHeaderMeta();
-  }
-
-  for (const meta of snap.audioTracks) {
-    try {
-      const loaded = await fetchCloudAudioTrack(meta);
-      if (!loaded) continue;
-      if (meta.trackId === 'bg-song') {
-        audioEngine.applySong(loaded);
-        renderHeaderMeta();
-      } else if (meta.trackId.startsWith('meme-')) {
-        audioEngine.applyMemeSound(meta.trackId.slice(5), loaded);
-      }
-    } catch { /* ignore */ }
   }
 })();
