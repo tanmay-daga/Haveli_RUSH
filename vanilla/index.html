@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#090814" />
+    <title>Haveli Rush: Bhool Bhulaiyaa Run</title>
+    <meta
+      name="description"
+      content="A 3D-perspective Bhool Bhulaiyaa-inspired endless runner built purely with HTML, CSS, and JavaScript."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main id="app" class="app-root">
+      <!-- Full-viewport 60fps 3D-perspective Canvas -->
+      <canvas id="gameCanvas" class="game-canvas" aria-label="Haveli Rush game canvas"></canvas>
+
+      <!-- Subtle vignette backdrop while selecting character -->
+      <div id="selectBackdrop" class="select-backdrop" aria-hidden="true"></div>
+
+      <!-- Character Selection Screen -->
+      <section id="selectScreen" class="select-screen" aria-label="Select Your Character">
+        <button
+          id="lockToggleBtn"
+          type="button"
+          class="lock-toggle is-locked"
+          aria-label="Unlock edit mode"
+          title="Owner sign-in to edit lineup"
+        >
+          <span id="lockIcon" class="icon-slot" aria-hidden="true"></span>
+          <span id="lockLabel" class="lock-label hidden">Lock Edit Mode</span>
+        </button>
+
+        <div class="select-container">
+          <header class="hero-header">
+            <h1 class="hero-title">Haveli Rush</h1>
+            <p id="heroSubtitle" class="hero-subtitle">
+              Pick your runner and outrun the haunted palace corridor.
+            </p>
+            <p id="heroMeta" class="hero-meta font-mono-num">
+              Ready to set the first record
+            </p>
+          </header>
+
+          <div
+            id="characterGrid"
+            class="character-grid"
+            role="radiogroup"
+            aria-label="Select Your Character"
+          ></div>
+
+          <p id="uploadError" class="upload-error hidden" role="alert"></p>
+
+          <div class="action-bar">
+            <button id="startBtn" type="button" class="btn-primary">
+              <span class="btn-icon" aria-hidden="true">&#9654;</span>
+              <span id="startBtnText">Play as Name 1</span>
+            </button>
+
+            <input
+              id="songFileInput"
+              type="file"
+              accept="audio/*,.mp3,.wav,.m4a,.ogg"
+              class="hidden"
+            />
+            <button id="uploadSongBtn" type="button" class="btn-glass hidden">
+              <span aria-hidden="true">&#9835;</span>
+              <span id="uploadSongLabel">Upload Song (MP3)</span>
+            </button>
+
+            <div class="utility-row">
+              <button id="soundSettingsBtn" type="button" class="btn-glass hidden">
+                <span aria-hidden="true">&#9881;</span>
+                <span>Sound Settings</span>
+              </button>
+
+              <button id="scoresBtn" type="button" class="btn-glass">
+                <span aria-hidden="true">&#9733;</span>
+                <span>Scores</span>
+              </button>
+
+              <button
+                id="muteBtn"
+                type="button"
+                class="btn-icon-only"
+                aria-label="Mute audio"
+                title="Mute / Unmute"
+              >
+                <span id="muteIcon" aria-hidden="true">&#128266;</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="controls-hint">
+            Tap or click Left, Center, Right lanes &middot; Swipe Left / Right / Up &middot; Arrow Keys / WASD / Space
+          </p>
+        </div>
+      </section>
+
+      <!-- Active Gameplay HUD -->
+      <header id="gameHud" class="game-hud hidden">
+        <div class="hud-stats glass-subtle">
+          <div class="hud-stat">
+            <span class="hud-label">Score</span>
+            <strong id="hudScore" class="hud-value font-mono-num">0</strong>
+          </div>
+          <div class="hud-divider" aria-hidden="true"></div>
+          <div class="hud-stat">
+            <span class="hud-label">Laddoos</span>
+            <strong id="hudCoins" class="hud-value hud-gold font-mono-num">0</strong>
+          </div>
+          <div id="hudComboWrap" class="hud-combo-wrap hidden">
+            <div class="hud-divider" aria-hidden="true"></div>
+            <div class="hud-stat">
+              <span class="hud-label">Combo</span>
+              <strong id="hudCombo" class="hud-value hud-teal font-mono-num">0x</strong>
+            </div>
+          </div>
+          <div id="hudShieldWrap" class="hud-shield-wrap hidden">
+            <div class="hud-divider" aria-hidden="true"></div>
+            <span class="hud-shield">&#128737; Shield</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button
+            id="hudSoundBtn"
+            type="button"
+            class="btn-icon-only hidden"
+            aria-label="Open sound settings"
+            title="Sound Settings"
+          >
+            &#9881;
+          </button>
+          <button
+            id="hudMuteBtn"
+            type="button"
+            class="btn-icon-only"
+            aria-label="Mute audio"
+          >
+            &#128266;
+          </button>
+          <button
+            id="hudPauseBtn"
+            type="button"
+            class="btn-icon-only"
+            aria-label="Pause game"
+          >
+            &#10074;&#10074;
+          </button>
+        </div>
+      </header>
+
+      <p id="runHint" class="run-hint hidden">
+        Tap lanes or swipe Left / Right / Up to jump
+      </p>
+
+      <!-- Non-blocking Meme Popup Overlay -->
+      <aside id="memeOverlay" class="meme-overlay glass-panel hidden" aria-live="polite">
+        <div class="meme-banner" id="memeBanner">
+          <img id="memeImg" class="meme-img hidden" alt="" />
+          <div class="meme-banner-scrim"></div>
+          <p id="memeTag" class="meme-tag">Milestone</p>
+          <span id="memeEmoji" class="meme-emoji" aria-hidden="true">&#128123;</span>
+        </div>
+        <div class="meme-body">
+          <h3 id="memeCaption" class="meme-caption"></h3>
+          <p id="memeSubtext" class="meme-subtext"></p>
+        </div>
+      </aside>
+
+      <!-- Pause Modal -->
+      <div id="pauseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+        <div class="modal-card glass-panel modal-narrow text-center">
+          <h2 class="modal-title">Paused</h2>
+          <p id="pauseMeta" class="pause-meta font-mono-num">0 pts &middot; 0 laddoos &middot; 0m</p>
+          <div class="modal-stack">
+            <button id="resumeBtn" type="button" class="btn-primary btn-block">&#9654; Resume Run</button>
+            <button id="restartBtn" type="button" class="btn-glass btn-block">&#8635; Restart</button>
+            <button id="pauseSelectBtn" type="button" class="btn-glass btn-block">Change Character</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Modal -->
+      <div id="gameOverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Game Over">
+        <div class="modal-card glass-panel game-over-grid">
+          <div class="roast-panel" id="roastPanel">
+            <img id="roastImg" class="roast-img hidden" alt="" />
+            <div class="roast-scrim"></div>
+            <div class="roast-emoji" id="roastEmoji" aria-hidden="true">&#128558;</div>
+            <div class="roast-copy">
+              <p id="roastCaption" class="roast-caption"></p>
+              <p id="roastSubtext" class="roast-subtext"></p>
+            </div>
+          </div>
+
+          <div class="gameover-details">
+            <div>
+              <div class="gameover-header">
+                <div id="gameoverAvatar" class="avatar-circle avatar-sm"></div>
+                <div>
+                  <p id="gameoverEyebrow" class="gameover-eyebrow">Game Over</p>
+                  <h2 id="gameoverScore" class="gameover-score font-mono-num">0</h2>
+                </div>
+              </div>
+
+              <div class="stat-strip">
+                <div>
+                  <p class="stat-label">Laddoos</p>
+                  <p id="gameoverCoins" class="stat-val hud-gold font-mono-num">0</p>
+                </div>
+                <div>
+                  <p class="stat-label">Distance</p>
+                  <p id="gameoverDistance" class="stat-val font-mono-num">0m</p>
+                </div>
+                <div>
+                  <p class="stat-label">Best</p>
+                  <p id="gameoverBest" class="stat-val hud-teal font-mono-num">0</p>
+                </div>
+              </div>
+
+              <div id="gameoverTopWrap" class="gameover-top hidden">
+                <div class="gameover-top-head">
+                  <span>Top Palace Runs</span>
+                  <button id="gameoverBoardBtn" type="button" class="link-btn">View All</button>
+                </div>
+                <ol id="gameoverTopList" class="mini-board"></ol>
+              </div>
+            </div>
+
+            <div class="gameover-actions">
+              <button id="playAgainBtn" type="button" class="btn-primary flex-1">&#8635; Play Again</button>
+              <button id="gameoverSelectBtn" type="button" class="btn-glass">Characters</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- High Score Leaderboard Modal -->
+      <div id="leaderboardModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="High Scores">
+        <div class="modal-card glass-panel modal-medium">
+          <div class="modal-head">
+            <h2 class="modal-title">&#9733; High Scores</h2>
+            <button id="closeLeaderboardBtn" type="button" class="icon-close" aria-label="Close leaderboard">&times;</button>
+          </div>
+          <div id="leaderboardBody" class="modal-scroll"></div>
+          <div class="modal-foot">
+            <button id="clearScoresBtn" type="button" class="danger-link hidden">Clear Scores</button>
+            <span id="scoresFootHint" class="foot-hint">Saved in your browser</span>
+            <button id="doneLeaderboardBtn" type="button" class="btn-primary btn-sm">Done</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sound Settings Modal (owner-only when unlocked) -->
+      <div id="soundSettingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Sound Settings">
+        <div class="modal-card glass-panel modal-large">
+          <div class="modal-head">
+            <h2 class="modal-title">&#9881; Sound Settings</h2>
+            <div class="head-actions">
+              <button id="settingsMuteBtn" type="button" class="btn-glass btn-sm">Audio On</button>
+              <button id="closeSoundSettingsBtn" type="button" class="icon-close" aria-label="Close sound settings">&times;</button>
+            </div>
+          </div>
+          <div class="modal-scroll">
+            <div class="sound-section">
+              <h3 class="section-label">Background Music</h3>
+              <div class="sound-row">
+                <div class="sound-meta">
+                  <p id="settingsSongName" class="sound-name">Synth Beat (Built-in)</p>
+                  <p class="sound-desc">Saved permanently for all players (max 7.5 MB MP3)</p>
+                </div>
+                <button id="settingsUploadSongBtn" type="button" class="btn-soft btn-sm">Upload Song (MP3)</button>
+              </div>
+            </div>
+
+            <div class="sound-section">
+              <div class="sound-section-head">
+                <h3 class="section-label">Meme Sound Effects</h3>
+                <span class="sound-note">Editable in MEME_SOUNDS</span>
+              </div>
+              <p id="soundError" class="upload-error hidden" role="alert"></p>
+              <div id="memeSoundList" class="meme-sound-list"></div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <span class="foot-hint">Lock Edit Mode when your setup is ready</span>
+            <button id="doneSoundSettingsBtn" type="button" class="btn-primary btn-sm">Done</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="./file.js"></script>
+  </body>
+</html>

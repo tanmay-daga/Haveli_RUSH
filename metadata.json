@@ -1,0 +1,6 @@
+{
+  "name": "Haveli Rush: Bhool Bhulaiyaa Run",
+  "description": "A 3D-perspective haunted neon-palace endless runner game inspired by Bhool Bhulaiyaa, featuring custom friend character photos, custom MP3 soundtrack upload, and Bollywood meme pop-ups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

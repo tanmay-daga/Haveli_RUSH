@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "GameConfig": {
+      "title": "GameConfig",
+      "description": "Global public game configuration document controlled by the verified game owner.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true for public gameplay reads."
+        },
+        "rosterVersion": {
+          "type": "number",
+          "description": "Monotonic version incremented whenever character profiles are updated."
+        },
+        "bgSongVersion": {
+          "type": "number",
+          "description": "Monotonic version incremented whenever the background song changes."
+        },
+        "bgSongName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Display name of the active shared background track."
+        },
+        "bgSongExternalUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^$|^https://.+",
+          "description": "Optional external HTTPS URL for a hosted background audio file."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest configuration update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner who last updated the configuration."
+        }
+      },
+      "required": ["isPublic", "rosterVersion", "bgSongVersion", "bgSongName", "updatedAt", "updatedBy"]
+    },
+    "CharacterSlot": {
+      "title": "CharacterSlot",
+      "description": "One of the 5 playable friend runner slots with a shared name and compact portrait.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true so all players can view the character lineup."
+        },
+        "slotIndex": {
+          "type": "number",
+          "description": "1-based slot number between 1 and 5."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18,
+          "description": "Display name shown on character select, HUD, and Game Over screen."
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "maxLength": 120000,
+          "pattern": "^$|^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$|^https://.+",
+          "description": "Compressed portrait data URL or external HTTPS image URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner who updated this slot."
+        }
+      },
+      "required": ["isPublic", "slotIndex", "name", "photoDataUrl", "updatedAt", "updatedBy"]
+    },
+    "AudioTrack": {
+      "title": "AudioTrack",
+      "description": "Metadata for a shared background song or meme sound effect stored as bounded chunks or an external HTTPS URL.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true so all players can stream the audio track."
+        },
+        "trackId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^(bg-song|meme-jump|meme-dodge|meme-milestone|meme-closeCall|meme-combo|meme-gameOver)$",
+          "description": "Identifier matching the game music slot or meme SFX event."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Clean display name of the uploaded audio clip."
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(audio/[a-zA-Z0-9.+\\-]+|application/octet-stream)$",
+          "description": "Audio MIME type used to rebuild the playable Blob."
+        },
+        "externalUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^$|^https://.+",
+          "description": "Optional external HTTPS URL used instead of Firestore chunks."
+        },
+        "chunkCount": {
+          "type": "number",
+          "description": "Number of ordered chunks (0 when using externalUrl, max 24)."
+        },
+        "totalBytes": {
+          "type": "number",
+          "description": "Approximate decoded audio byte length (max 8500000)."
+        },
+        "version": {
+          "type": "number",
+          "description": "Monotonic version used by clients to cache audio in IndexedDB."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the upload."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner who uploaded this track."
+        }
+      },
+      "required": ["isPublic", "trackId", "name", "mimeType", "externalUrl", "chunkCount", "totalBytes", "version", "updatedAt", "updatedBy"]
+    },
+    "AudioChunk": {
+      "title": "AudioChunk",
+      "description": "Ordered base64 chunk belonging to an AudioTrack document.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Matches parent AudioTrack public visibility."
+        },
+        "trackId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^(bg-song|meme-jump|meme-dodge|meme-milestone|meme-closeCall|meme-combo|meme-gameOver)$",
+          "description": "Parent AudioTrack identifier."
+        },
+        "index": {
+          "type": "number",
+          "description": "Zero-based chunk sequence index (0..23)."
+        },
+        "version": {
+          "type": "number",
+          "description": "Version number matching the parent upload batch."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 480000,
+          "description": "Base64-encoded audio chunk payload."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chunk was written."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner who wrote this chunk."
+        }
+      },
+      "required": ["isPublic", "trackId", "index", "version", "data", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/gameConfig/{configId}": {
+      "schema": { "$ref": "#/entities/GameConfig" },
+      "description": "Global game configuration document (canonical document ID: 'main')."
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterSlot" },
+      "description": "Shared lineup of 5 friend character slots (canonical IDs: 'char-1' through 'char-5')."
+    },
+    "/audioTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/AudioTrack" },
+      "description": "Shared background music and meme sound effect metadata."
+    },
+    "/audioTracks/{trackId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioChunk" },
+      "description": "Bounded ordered base64 chunks for shared audio files."
+    }
+  }
+}

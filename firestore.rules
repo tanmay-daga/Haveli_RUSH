@@ -1,0 +1,304 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVES ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'tanmaydaga27@gmail.com';
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCharacterId(id) {
+      return isValidId(id) &&
+        id in ['char-1', 'char-2', 'char-3', 'char-4', 'char-5'];
+    }
+
+    function isValidTrackId(id) {
+      return isValidId(id) &&
+        id in [
+          'bg-song',
+          'meme-jump',
+          'meme-dodge',
+          'meme-milestone',
+          'meme-closeCall',
+          'meme-combo',
+          'meme-gameOver'
+        ];
+    }
+
+    function isValidChunkId(id) {
+      return isValidId(id) && id.matches('^[0-9]{1,2}$');
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidGameConfig(data) {
+      return data.keys().hasAll([
+          'isPublic',
+          'rosterVersion',
+          'bgSongVersion',
+          'bgSongName',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'isPublic',
+          'rosterVersion',
+          'bgSongVersion',
+          'bgSongName',
+          'bgSongExternalUrl',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.isPublic == true &&
+        data.rosterVersion is int && data.rosterVersion >= 0 && data.rosterVersion <= 1000000 &&
+        data.bgSongVersion is int && data.bgSongVersion >= 0 && data.bgSongVersion <= 1000000 &&
+        data.bgSongName is string && data.bgSongName.size() >= 1 && data.bgSongName.size() <= 80 &&
+        (!('bgSongExternalUrl' in data) || (
+          data.bgSongExternalUrl is string &&
+          data.bgSongExternalUrl.size() <= 1000 &&
+          data.bgSongExternalUrl.matches('^$|^https://.+')
+        )) &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string &&
+        data.updatedBy.size() <= 128 &&
+        data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidCharacterSlot(data) {
+      return data.keys().hasAll([
+          'isPublic',
+          'slotIndex',
+          'name',
+          'photoDataUrl',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'isPublic',
+          'slotIndex',
+          'name',
+          'photoDataUrl',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.isPublic == true &&
+        data.slotIndex is int && data.slotIndex >= 1 && data.slotIndex <= 5 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 18 &&
+        data.photoDataUrl is string &&
+        data.photoDataUrl.size() <= 120000 &&
+        (
+          data.photoDataUrl == '' ||
+          data.photoDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$') ||
+          data.photoDataUrl.matches('^https://.+')
+        ) &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string &&
+        data.updatedBy.size() <= 128 &&
+        data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAudioTrack(data, trackId) {
+      return data.keys().hasAll([
+          'isPublic',
+          'trackId',
+          'name',
+          'mimeType',
+          'externalUrl',
+          'chunkCount',
+          'totalBytes',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'isPublic',
+          'trackId',
+          'name',
+          'mimeType',
+          'externalUrl',
+          'chunkCount',
+          'totalBytes',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.isPublic == true &&
+        data.trackId is string && data.trackId.size() <= 40 && data.trackId == trackId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.mimeType is string &&
+        data.mimeType.size() <= 64 &&
+        data.mimeType.matches('^(audio/[a-zA-Z0-9.+\\-]+|application/octet-stream)$') &&
+        data.externalUrl is string &&
+        data.externalUrl.size() <= 1000 &&
+        data.externalUrl.matches('^$|^https://.+') &&
+        data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 24 &&
+        data.totalBytes is int && data.totalBytes >= 0 && data.totalBytes <= 8500000 &&
+        data.version is int && data.version >= 1 && data.version <= 1000000 &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string &&
+        data.updatedBy.size() <= 128 &&
+        data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidAudioChunk(data, trackId) {
+      return data.keys().hasAll([
+          'isPublic',
+          'trackId',
+          'index',
+          'version',
+          'data',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'isPublic',
+          'trackId',
+          'index',
+          'version',
+          'data',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.isPublic == true &&
+        data.trackId is string && data.trackId.size() <= 40 && data.trackId == trackId &&
+        data.index is int && data.index >= 0 && data.index <= 23 &&
+        data.version is int && data.version >= 1 && data.version <= 1000000 &&
+        data.data is string && data.data.size() >= 1 && data.data.size() <= 480000 &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string &&
+        data.updatedBy.size() <= 128 &&
+        data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    // ==================== COLLECTIONS ====================
+
+    // Global game configuration (public read for canonical 'main' doc, owner-only write)
+    match /gameConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidGameConfig(incoming());
+      allow update: if isValidGameConfig(incoming()) &&
+        isAdmin() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'isPublic',
+          'rosterVersion',
+          'bgSongVersion',
+          'bgSongName',
+          'bgSongExternalUrl',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId) && configId == 'main';
+    }
+
+    // 5 Playable character slots (public read, owner-only write)
+    match /characters/{characterId} {
+      allow get: if isValidCharacterId(characterId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isAdmin() &&
+        isValidCharacterId(characterId) &&
+        isValidCharacterSlot(incoming());
+      allow update: if isValidCharacterSlot(incoming()) &&
+        isAdmin() &&
+        isValidCharacterId(characterId) &&
+        incoming().slotIndex == existing().slotIndex &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'photoDataUrl',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidCharacterId(characterId);
+    }
+
+    // Audio track metadata (public read, owner-only write)
+    match /audioTracks/{trackId} {
+      allow get: if isValidTrackId(trackId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isAdmin() &&
+        isValidTrackId(trackId) &&
+        isValidAudioTrack(incoming(), trackId);
+      allow update: if isValidAudioTrack(incoming(), trackId) &&
+        isAdmin() &&
+        isValidTrackId(trackId) &&
+        incoming().trackId == existing().trackId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'mimeType',
+          'externalUrl',
+          'chunkCount',
+          'totalBytes',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isAdmin() && isValidTrackId(trackId);
+
+      // Audio track chunks (Master Gate checks parent AudioTrack doc)
+      match /chunks/{chunkId} {
+        allow get: if isValidTrackId(trackId) &&
+          isValidChunkId(chunkId) &&
+          existing().isPublic == true &&
+          get(/databases/$(database)/documents/audioTracks/$(trackId)).data.isPublic == true;
+        allow list: if isValidTrackId(trackId) &&
+          existing().isPublic == true &&
+          get(/databases/$(database)/documents/audioTracks/$(trackId)).data.isPublic == true;
+        allow create: if isAdmin() &&
+          isValidTrackId(trackId) &&
+          isValidChunkId(chunkId) &&
+          isValidAudioChunk(incoming(), trackId) &&
+          exists(/databases/$(database)/documents/audioTracks/$(trackId));
+        allow update: if isValidAudioChunk(incoming(), trackId) &&
+          isAdmin() &&
+          isValidTrackId(trackId) &&
+          isValidChunkId(chunkId) &&
+          incoming().trackId == existing().trackId &&
+          incoming().index == existing().index &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'version',
+            'data',
+            'updatedAt',
+            'updatedBy'
+          ]) &&
+          exists(/databases/$(database)/documents/audioTracks/$(trackId));
+        allow delete: if isAdmin() &&
+          isValidTrackId(trackId) &&
+          isValidChunkId(chunkId);
+      }
+    }
+  }
+}

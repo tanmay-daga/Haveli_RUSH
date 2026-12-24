@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: #090814;
+    color: #fff7ed;
+    margin: 0;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth glassmorphic palace surfaces */
+.glass-panel {
+  background: rgba(16, 13, 30, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+}
+
+.glass-subtle {
+  background: rgba(19, 15, 36, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(251, 191, 36, 0.14);
+}
+
+/* Meme pop-in transition using compositor-only transform & opacity */
+@keyframes memeSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, -12px, 0) scale(0.92) rotate(1.5deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-4px, 2px, 0) scale(1.02) rotate(-0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes memeFadeOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(24px, -8px, 0) scale(0.95);
+  }
+}
+
+.meme-enter {
+  animation: memeSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.meme-exit {
+  animation: memeFadeOut 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Score float micro-animation */
+@keyframes pulseGold {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.subtle-glow {
+  text-shadow: 0 0 24px rgba(245, 158, 11, 0.42);
+}
+
+/* Subtle custom scrollbars for leaderboard on shorter viewports */
+.palace-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.palace-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+.palace-scroll::-webkit-scrollbar-thumb {
+  background: rgba(251, 191, 36, 0.32);
+  border-radius: 9999px;
+}
